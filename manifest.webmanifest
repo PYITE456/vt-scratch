@@ -1,6 +1,6 @@
 {
   "name": "Scratch Ticket Analyzer 4000",
-  "short_name": "VT Scratch EV",
+  "short_name": "STA4000",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
