@@ -104,6 +104,7 @@ td.rank{color:var(--muted);font-family:var(--mono);font-size:13px}
     <label for="f-price">Ticket price
       <select id="f-price"><option value="all">All prices</option></select>
     </label>
+    <label for="f-cheap"><input type="checkbox" id="f-cheap"> Hide tickets under $5</label>
     <label for="f-late"><input type="checkbox" id="f-late"> Include games 95%+ sold (unreliable)</label>
     <span class="count" id="count"></span>
   </div>
@@ -170,8 +171,8 @@ function derive(g) {
 }
 
 function visible() {
-  const p = $('f-price').value, late = $('f-late').checked;
-  return games.filter(g => g.rem > 0 && (p === 'all' || g.price === +p) && (late || !g.late));
+  const p = $('f-price').value, late = $('f-late').checked, cheap = $('f-cheap').checked;
+  return games.filter(g => g.rem > 0 && (p === 'all' || g.price === +p) && (late || !g.late) && (!cheap || g.price >= 5));
 }
 
 function render() {
@@ -214,6 +215,7 @@ document.querySelectorAll('thead th[data-k] button').forEach(b => b.addEventList
 }));
 $('f-price').addEventListener('change', render);
 $('f-late').addEventListener('change', render);
+$('f-cheap').addEventListener('change', render);
 
 fetch('ma.json?t=' + Date.now(), {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
   games = d.games.map(derive);
