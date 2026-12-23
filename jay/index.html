@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jay Peak Run Tracker</title>
+<meta name="description" content="Run-to-run changes in the GFS snow forecast for Jay Peak, Vermont.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jay Runs">
+<meta name="theme-color" content="#257de0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23257de0'/%3E%3Cpath d='M8 50 26 18l8 14 6-8 16 26z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--blue:#257de0;--up:37,125,224;--dn:236,70,71;--bd:rgba(11,11,11,.1)}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--blue:#338ced;--up:51,140,237;--dn:235,98,99;--bd:rgba(255,255,255,.1)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+#app{max-width:1180px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:24px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 6px}h3{font-size:14px;margin:0 0 8px}
+h2 small,.sub,.hint,.status,footer{color:var(--ink2);font-weight:400}
+.sub{margin:0 0 14px}.hint{font-size:13px;margin:4px 0 10px}.status{font-size:13px;margin:10px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:8px;overflow:hidden;background:var(--card)}
+button,select{font:inherit;color:inherit}
+.seg button{border:0;background:none;padding:7px 14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+select,#rf{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:6px 10px}
+#rf{cursor:pointer}
+.busy #app{opacity:.6}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:6px 0 14px}
+.tile{display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;cursor:pointer}
+.tile[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.tl,.ts,.td{font-size:12.5px;color:var(--ink2)}.td{color:var(--ink)}
+.tv{font-size:34px;font-weight:650;line-height:1.1}.tv small{font-size:14px;font-weight:400;color:var(--ink2);margin-left:4px}
+.sp{width:120px;height:28px;margin:4px 0}.sp polyline{fill:none;stroke:var(--blue);stroke-width:2}.sp circle{fill:var(--blue)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13.5px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap;vertical-align:top}
+thead th{font-size:12px;color:var(--ink2);font-weight:600;vertical-align:bottom}
+th:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}
+th small,.dl{display:block;font-size:11.5px;font-weight:400;color:var(--ink2)}
+td b{font-weight:600}.na{color:var(--ink2)}
+.tag{font-size:10.5px;border:1px solid var(--bd);border-radius:4px;padding:0 4px;color:var(--ink2)}
+.chart{position:relative;overflow-x:auto}.chart svg{width:100%;min-width:640px;height:auto;display:block}
+.grid{stroke:var(--grid);stroke-width:1}.ax{fill:var(--ink2);font-size:12px}.lab{fill:var(--ink);font-size:13px;font-weight:600}
+polyline.old,polyline.new{fill:none;stroke:var(--blue);stroke-width:1.5;stroke-linejoin:round}polyline.new{stroke-width:3}
+.xh{stroke:var(--axis)}
+.tip{position:absolute;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.15);pointer-events:none;min-width:150px}
+.tip i{display:inline-block;width:12px;height:0;border-top:2px solid var(--blue);margin-right:6px;vertical-align:middle;opacity:.45}.tip i.kn{border-top-width:3px;opacity:1}
+.ensg{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.er{margin-bottom:12px}.el{font-size:13px;font-weight:600}.el small{font-weight:400;color:var(--ink2)}.es{font-size:12.5px;color:var(--ink2)}.es b{color:var(--ink)}
+.strip{width:100%;height:auto;display:block}
+.rng{stroke:var(--axis);stroke-width:2}.box{fill:rgba(var(--up),.25)}.mem{stroke:var(--blue);stroke-width:1.5;opacity:.6}.med{stroke:var(--ink);stroke-width:3}.det{fill:var(--ink)}
+.notes ul{margin:0;padding-left:18px;font-size:13.5px}.notes li{margin:4px 0}
+footer{font-size:12.5px;margin-top:8px}footer a{color:inherit}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){th:first-child{max-width:118px;white-space:normal}.tiles{grid-template-columns:1fr 1fr}.tv{font-size:28px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+const CFG={lat:44.924,lon:-72.526,tz:'America/New_York',elevFt:[1600,2500,3900],barrierDir:295,mtnH:900};
+const LV=[1000,925,850,700,600,500],H=3600,FRZ=new Set([56,57,66,67]);
+const V_SFC='precipitation,snowfall,rain,showers,weather_code,temperature_2m';
+const V_PRS=LV.map(l=>`temperature_${l}hPa,geopotential_height_${l}hPa`).join(',')+',relative_humidity_850hPa,relative_humidity_700hPa,wind_speed_925hPa,wind_direction_925hPa,wind_speed_850hPa,wind_direction_850hPa,freezing_level_height';
+const LOC=`latitude=${CFG.lat}&longitude=${CFG.lon}&timeformat=unixtime`;
+const S={win:'24',horizon:7,nRuns:8,cum:'s10'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('jp1|prefs')||'{}'));}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem('jp1|prefs',JSON.stringify(S));}catch(e){}};
+let D=null;
+const $=id=>document.getElementById(id);
+
+/* ---------- formatting ---------- */
+const f=(v,d=1)=>v==null||isNaN(v)?'—':v.toFixed(d);
+const dfmt=o=>new Intl.DateTimeFormat('en-US',Object.assign({timeZone:CFG.tz},o));
+const fDay=dfmt({weekday:'short',month:'numeric',day:'numeric'}),fHr=dfmt({weekday:'short',hour:'numeric'}),fFull=dfmt({weekday:'short',month:'numeric',day:'numeric',hour:'numeric'});
+const fH=dfmt({hour:'numeric',hourCycle:'h23'}),lhour=ms=>+fH.format(ms)%24;
+const runLabel=ms=>{const d=new Date(ms);return String(d.getUTCHours()).padStart(2,'0')+'Z '+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]+' '+(d.getUTCMonth()+1)+'/'+d.getUTCDate();};
+const compass=d=>['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(d/22.5)%16];
+const dTxt=(d,dec)=>d==null||isNaN(d)?'':(Math.abs(d)<Math.pow(10,-dec)/2?'no change':(d>0?'▲ +':'▼ −')+Math.abs(d).toFixed(dec));
+const pct=(arr,p)=>{const s=[...arr].sort((x,y)=>x-y),i=(s.length-1)*p,lo=Math.floor(i);return s[lo]+(s[Math.min(lo+1,s.length-1)]-s[lo])*(i-lo);};
+const iso=ms=>new Date(ms).toISOString().slice(0,16);
+
+/* ---------- data ---------- */
+async function getJSON(url){const r=await fetch(url);const j=await r.json();if(j.error)throw new Error(j.reason||'API error');return j;}
+async function getRun(model,runMs,vars,hours){
+  const key=`jp1|${model}|${iso(runMs)}|${hours}`;
+  try{const c=localStorage.getItem(key);if(c)return JSON.parse(c);}catch(e){}
+  const j=await getJSON(`https://single-runs-api.open-meteo.com/v1/forecast?${LOC}&elevation=nan&forecast_hours=${hours}&models=${model}&run=${iso(runMs)}&hourly=${vars}`);
+  const out={elev:j.elevation,h:j.hourly};
+  if(Date.now()-runMs>18*H*1e3){try{localStorage.setItem(key,JSON.stringify(out));}catch(e){}}
+  return out;
+}
+function prune(){try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('jp1|')&&k!=='jp1|prefs'){const ms=Date.parse(k.split('|')[2]+'Z');if(!(Date.now()-ms<5*864e5))localStorage.removeItem(k);}}}catch(e){}}
+async function getEns(model){
+  const j=await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?${LOC}&models=${model}&hourly=precipitation,snowfall&forecast_days=12`);
+  const h=j.hourly,mem=[];
+  for(const k of Object.keys(h))if(k==='precipitation'||k.startsWith('precipitation_member')){const sfx=k.slice(13);mem.push({p:h[k],s:h['snowfall'+sfx]||[]});}
+  return{t:h.time,mem};
+}
+function build(label,runMs,sfc,prs){
+  const h=sfc.h,t=h.time,n=t.length,pi=new Map();
+  if(prs)prs.h.time.forEach((x,i)=>pi.set(x,i));
+  const R={label,run:runMs,t,elev:sfc.elev,qpf:[],swe:[],rain:[],frz:[],t2:h.temperature_2m,p:prs?prs.h:null,pi,hasP:false};
+  for(let i=0;i<n;i++){
+    const p=h.precipitation[i],s=h.snowfall[i];
+    if(p==null){R.qpf.push(t[i]<=runMs/1e3?0:null);R.swe.push(0);R.rain.push(0);R.frz.push(0);continue;}
+    const swe=Math.min(p,(s||0)/0.7),liq=Math.max(0,p-swe),fz=FRZ.has(h.weather_code?h.weather_code[i]:-1);
+    R.qpf.push(p);R.swe.push(swe);R.rain.push(fz?0:liq);R.frz.push(fz?liq:0);
+  }
+  if(prs&&prs.h.temperature_850hPa)R.hasP=prs.h.temperature_850hPa.some(v=>v!=null);
+  R.got=h.precipitation.filter(v=>v!=null).length; // hours of precipitation data received so far
+  return R;
+}
+
+/* ---------- meteorology ---------- */
+function prof(R,i){ // [[height m, temp C, level hPa|null]] ascending, above model ground only
+  const a=[];if(R.t2[i]!=null)a.push([R.elev,R.t2[i],null]);
+  if(R.p){const k=R.pi.get(R.t[i]);if(k!=null)for(const l of LV){const T=(R.p[`temperature_${l}hPa`]||[])[k],z=(R.p[`geopotential_height_${l}hPa`]||[])[k];if(T!=null&&z!=null&&z>R.elev+20)a.push([z,T,l]);}}
+  return a.sort((x,y)=>x[0]-y[0]);
+}
+function tAt(pf,z){
+  if(pf.length<2)return null;
+  if(z<=pf[0][0])return pf[0][1]+(pf[0][0]-z)*0.0065;
+  for(let j=1;j<pf.length;j++)if(z<=pf[j][0]){const fr=(z-pf[j-1][0])/(pf[j][0]-pf[j-1][0]);return pf[j-1][1]+fr*(pf[j][1]-pf[j-1][1]);}
+  return null;
+}
+function kuchera(pf){ // ratio from warmest temperature, surface to 500 mb
+  if(pf.length<3)return null;
+  const tm=Math.max(...pf.map(x=>x[1]))+273.15,r=tm>271.16?12+2*(271.16-tm):12+(271.16-tm);
+  return Math.max(0,Math.min(30,r));
+}
+const cross=(kmh,dir)=>kmh==null||dir==null?null:kmh/3.6*Math.cos((dir-CFG.barrierDir)*Math.PI/180);
+function froude(R,i){
+  if(!R.p)return null;const k=R.pi.get(R.t[i]);if(k==null)return null;const P=R.p,g=n=>(P[n]||[])[k];
+  const z10=g('geopotential_height_1000hPa'),z9=g('geopotential_height_925hPa'),z8=g('geopotential_height_850hPa'),T8=g('temperature_850hPa'),Ts=R.t2[i];
+  const u1=cross(g('wind_speed_925hPa'),g('wind_direction_925hPa')),u2=cross(g('wind_speed_850hPa'),g('wind_direction_850hPa'));
+  if([z10,z9,z8,T8,Ts,u1,u2].some(v=>v==null)||z8<=R.elev||z9===z10)return null;
+  const ps=1000*Math.pow(0.925,(R.elev-z10)/(z9-z10)),th=(T,p)=>(T+273.15)*Math.pow(1000/p,0.2857);
+  const ths=th(Ts,ps),th8=th(T8,850),N2=9.81/((ths+th8)/2)*(th8-ths)/(z8-R.elev),U=(u1+u2)/2;
+  if(U<=0)return{U,fr:null};
+  return{U,fr:N2<=1e-6?5:Math.min(5,U/(Math.sqrt(N2)*CFG.mtnH))};
+}
+const frTag=v=>v<0.5?'blocked':v<1?'partly blocked':v<2?'over ridge':'fast flow';
+
+function agg(R,a,b){ // window (a,b] in unix seconds
+  const t=R.t,n=t.length;if(!n||t[n-1]<b||t[0]>a)return null;
+  const rows=[];let qpf=0,swe=0,rain=0,frz=0,sK=0,kOK=R.hasP;
+  for(let i=0;i<n;i++){
+    if(t[i]<=a)continue;if(t[i]>b)break;
+    if(R.qpf[i]==null)return null;
+    const pf=prof(R,i),hasLv=pf.some(x=>x[2]);
+    qpf+=R.qpf[i];swe+=R.swe[i];rain+=R.rain[i];frz+=R.frz[i];
+    if(R.swe[i]>0){const kr=hasLv?kuchera(pf):null;if(kr==null)kOK=false;else sK+=R.swe[i]*kr;}
+    rows.push({i,w:R.qpf[i],pf,hasLv});
+  }
+  if(!rows.length)return null;
+  const useW=qpf>0.25,W=r=>useW?r.w:1;
+  const pv=(r,name)=>{if(!R.p)return null;const k=R.pi.get(t[r.i]);return k==null?null:(R.p[name]||[])[k];};
+  const wm=fn=>{let s=0,w=0;for(const r of rows){const v=fn(r);if(v!=null&&!isNaN(v)){s+=v*W(r);w+=W(r);}}return w>0?s/w:null;};
+  const T=CFG.elevFt.map(ft=>{let s=0,c=0,mn=1e9,mx=-1e9;for(const r of rows){if(!r.hasLv)continue;const v=tAt(r.pf,ft/3.2808);if(v==null)continue;s+=v;c++;mn=Math.min(mn,v);mx=Math.max(mx,v);}return c?{m:s/c*1.8+32,mn:mn*1.8+32,mx:mx*1.8+32}:null;});
+  let wu=0,wv=0,ws=0,ww=0;
+  for(const r of rows){const sp=pv(r,'wind_speed_850hPa'),di=pv(r,'wind_direction_850hPa');if(sp==null||di==null)continue;const w=W(r),an=di*Math.PI/180;wu+=w*sp*Math.sin(an);wv+=w*sp*Math.cos(an);ws+=w*sp;ww+=w;}
+  const wind=ww?{dir:(Math.atan2(wu,wv)*180/Math.PI+360)%360,mph:ws/ww*0.6214}:null;
+  const rh=wm(r=>{const x=pv(r,'relative_humidity_850hPa'),y=pv(r,'relative_humidity_700hPa');return x==null||y==null?null:(x+y)/2;});
+  const flm=wm(r=>pv(r,'freezing_level_height'));
+  let fu=0,fw=0,ff=0,ffw=0;
+  for(const r of rows){const o=froude(R,r.i);if(!o)continue;const w=W(r);fu+=o.U*w;fw+=w;if(o.fr!=null){ff+=o.fr*w;ffw+=w;}}
+  const Um=fw?fu/fw:null;
+  // main snow event: the stretch of snow around the heaviest 3 hours, bridging breaks under 6 hours
+  let start=null,end=null,snowHrs=0,peak=0,peakJ=-1,peakT=null;
+  rows.forEach((r,j)=>{const s3=(R.swe[r.i]+(j>0?R.swe[rows[j-1].i]:0)+(j>1?R.swe[rows[j-2].i]:0))*10/25.4;if(s3>peak){peak=s3;peakJ=j;}});
+  if(peakJ>=0){
+    peakT=t[rows[peakJ].i];const sn=j=>R.swe[rows[j].i]>=0.1;let lo=peakJ;
+    while(lo>=0&&!sn(lo))lo--;
+    if(lo>=0){let hi=lo;
+      for(let j=lo-1,gap=0;j>=0&&gap<6;j--){if(sn(j)){lo=j;gap=0;}else gap++;}
+      for(let j=hi+1,gap=0;j<rows.length&&gap<6;j++){if(sn(j)){hi=j;gap=0;}else gap++;}
+      start=t[rows[lo].i]-H;end=t[rows[hi].i];for(let j=lo;j<=hi;j++)if(sn(j))snowHrs++;}
+  }
+  return{qpf:qpf/25.4,s10:swe*10/25.4,sK:kOK?sK/25.4:null,snowLiq:swe/25.4,rain:rain/25.4,frz:frz/25.4,T,wind,rh,
+    fl:flm==null?null:flm*3.2808,fr:Um!=null&&Um>0&&ffw?ff/ffw:null,east:Um!=null&&Um<=0,start,end,snowHrs,peak,peakT};
+}
+function ensAgg(E,a,b){
+  if(!E||!E.t.length||E.t[E.t.length-1]<b)return null;const out=[];
+  for(const m of E.mem){let q=0,s=0,ok=true;
+    for(let i=0;i<E.t.length;i++){if(E.t[i]<=a)continue;if(E.t[i]>b)break;if(m.p[i]==null){ok=false;break;}q+=m.p[i];s+=Math.min(m.p[i],(m.s[i]||0)/0.7);}
+    if(ok)out.push({qpf:q/25.4,s10:s*10/25.4});}
+  return out.length<5?null:out;
+}
+function cumSeries(R,a,b,m){
+  const out=[];let c=0;
+  for(let i=0;i<R.t.length;i++){
+    if(R.t[i]<=a)continue;if(R.t[i]>b||R.qpf[i]==null)break;
+    if(m==='qpf')c+=R.qpf[i]/25.4;else if(m==='s10')c+=R.swe[i]*10/25.4;
+    else if(R.swe[i]>0){const pf=prof(R,i),k=pf.some(x=>x[2])?kuchera(pf):null;if(k==null)break;c+=R.swe[i]*k/25.4;}
+    out.push([R.t[i],c]);
+  }
+  return out;
+}
+
+/* ---------- loading ---------- */
+async function pool(items,fn,c=4){const out=new Array(items.length);let n=0;await Promise.all(Array.from({length:c},async()=>{while(n<items.length){const i=n++;out[i]=await fn(items[i],i);}}));return out;}
+async function firstRun(cands,fn){for(const r of cands){try{const x=await fn(r);if(x)return x;}catch(e){}}return null;}
+async function load(){
+  $('status').textContent='Loading model runs…';document.body.classList.add('busy');
+  try{
+    prune();
+    const now=Math.floor(Date.now()/1e3/H)*H,cyc=Math.floor(Date.now()/(6*H*1e3))*6*H*1e3;
+    const cands=Array.from({length:S.nRuns+4},(_,k)=>cyc-k*6*H*1e3);
+    const sf=await pool(cands,r=>getRun('gfs013',r,V_SFC,384).catch(()=>null));
+    const runs=cands.map((r,i)=>({r,s:sf[i]})).filter(x=>x.s).slice(0,S.nRuns);
+    if(!runs.length)throw new Error('no GFS runs came back from Open-Meteo');
+    const pr=await pool(runs,x=>getRun('gfs025',x.r,V_PRS,384).catch(()=>null));
+    const gfs=runs.map((x,i)=>build('GFS',x.r,x.s,pr[i]));
+    const c12=cands.filter(r=>new Date(r).getUTCHours()%12===0).slice(0,3),c6=cands.slice(0,4);
+    const [ec,hr,gefs,eens]=await Promise.all([
+      firstRun(c12,async r=>{const s=await getRun('ecmwf_ifs',r,V_SFC,360);const p=await getRun('ecmwf_ifs025',r,V_PRS,360).catch(()=>null);const R=build('ECMWF IFS',r,s,p);return R.got>=230?R:null;}),
+      firstRun(c6,async r=>{const s=await getRun('ncep_hrrr_conus',r,V_SFC+','+V_PRS,49);return build('HRRR 3 km',r,s,s);}),
+      getEns('gfs_seamless').catch(()=>null),getEns('ecmwf_ifs025').catch(()=>null)]);
+    D={now,gfs,others:[ec,hr].filter(Boolean),gefs,eens,loaded:Date.now()};
+    render();
+  }catch(e){$('status').textContent='Could not load data: '+e.message;}
+  document.body.classList.remove('busy');
+}
+
+/* ---------- rendering ---------- */
+const windows=()=>{const n=D.now;return{'12':[n,n+12*H,'next 12 hours'],'24':[n,n+24*H,'next 24 hours'],'48':[n,n+48*H,'next 48 hours'],tot:[n,n+S.horizon*24*H,`next ${S.horizon} days`]};};
+const COLS=[
+  {k:'s10',h:'10:1',u:'snow in',d:1,th:1},{k:'sK',h:'Kuchera',u:'snow in',d:1,th:1},{k:'qpf',h:'QPF',u:'in',d:2,th:.1},
+  {k:'mix',h:'Snow/rain/ice',u:'% of QPF'},
+  {k:'t0',h:'1,600 ft',u:'temp °F',d:0,th:2,inv:1},{k:'t1',h:'2,500 ft',u:'temp °F',d:0,th:2,inv:1},{k:'t2',h:'3,900 ft',u:'temp °F',d:0,th:2,inv:1},
+  {k:'fl',h:'Frz level',u:'ft',d:0,th:500,inv:1},{k:'wind',h:'850 mb wind',u:'from · mph'},
+  {k:'rh',h:'Humidity',u:'850–700 mb %',d:0,th:10},{k:'fr',h:'Froude',u:'flow vs ridge',d:1,th:.3}];
+const isT=k=>k.length===2&&k[0]==='t';
+const val=(x,k)=>!x?null:isT(k)?(x.T[+k[1]]?x.T[+k[1]].m:null):x[k];
+function cell(c,x,prev,delta){
+  if(!x)return'<td class="na">—</td>';
+  if(c.k==='mix'){if(x.qpf<0.005)return'<td class="na">dry</td>';const p=v=>Math.round(v/x.qpf*100);return`<td><b>${p(x.snowLiq)}</b> / ${p(x.rain)} / ${p(x.frz)}</td>`;}
+  if(c.k==='wind'){
+    if(!x.wind)return'<td class="na">—</td>';const up=x.wind.dir>=270&&x.wind.dir<=340;let d='';
+    if(delta&&prev&&prev.wind){const dd=((x.wind.dir-prev.wind.dir+540)%360)-180;d=`<span class="dl">${Math.abs(dd)<5?'steady':(dd>0?'↻ ':'↺ ')+Math.abs(dd).toFixed(0)+'°'}</span>`;}
+    return`<td title="${x.wind.dir.toFixed(0)}°"><b>${compass(x.wind.dir)}</b> ${x.wind.mph.toFixed(0)}${up?' <span class="tag">upslope</span>':''}${d}</td>`;
+  }
+  const v=val(x,c.k);if(v==null)return`<td class="na">${c.k==='fr'&&x.east?'east flow':'—'}</td>`;
+  let st='',d='';
+  if(delta){const pv=val(prev,c.k);if(pv!=null){const dv=v-pv,al=Math.min(1,Math.abs(dv)/(3*c.th))*.4,up=(dv>0)!==!!c.inv;
+    if(Math.abs(dv)>=c.th/4)st=` style="background:rgba(var(--${up?'up':'dn'}),${al.toFixed(2)})"`;d=`<span class="dl">${dTxt(dv,c.d)}</span>`;}}
+  const shown=c.k==='fl'?(Math.round(v/100)*100).toLocaleString():v.toFixed(c.d);
+  const ttl=isT(c.k)?` title="range ${x.T[+c.k[1]].mn.toFixed(0)} to ${x.T[+c.k[1]].mx.toFixed(0)} °F"`:'';
+  return`<td${st}${ttl}><b>${shown}</b>${c.k==='fr'?` <span class="tag">${frTag(v)}</span>`:''}${d}</td>`;
+}
+const headRow=first=>`<thead><tr><th>${first}</th>${COLS.map(c=>`<th>${c.h}${c.u?`<small>${c.u}</small>`:''}</th>`).join('')}</tr></thead>`;
+function spark(v){
+  const x=v.filter(y=>y!=null);if(x.length<2)return'<svg class="sp" viewBox="0 0 120 28"></svg>';
+  const mx=Math.max(...x,0.1),n=v.length,pts=v.map((y,i)=>y==null?null:[4+i*(112/(n-1)),24-y/mx*20]).filter(Boolean),l=pts[pts.length-1];
+  return`<svg class="sp" viewBox="0 0 120 28" aria-hidden="true"><polyline points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/><circle cx="${l[0].toFixed(1)}" cy="${l[1].toFixed(1)}" r="3"/></svg>`;
+}
+function tiles(W){
+  $('tiles').innerHTML=Object.keys(W).map(k=>{
+    const[a,b,l]=W[k],A=D.gfs.map(R=>agg(R,a,b)),c=A[0],p=A[1],vals=A.filter(Boolean).map(x=>x.s10),e=ensAgg(D.gefs,a,b),es=e&&e.map(x=>x.s10);
+    return`<button class="tile" data-win="${k}" aria-pressed="${k===S.win}"><span class="tl">10:1 snow, ${l}</span><span class="tv">${c?f(c.s10):'—'}<small>in</small></span><span class="td">${c&&p?dTxt(c.s10-p.s10,1)+' vs prior run':'&nbsp;'}</span>${spark(A.map(x=>x?x.s10:null).reverse())}<span class="ts">Kuchera ${c?f(c.sK):'—'} in · QPF ${c?f(c.qpf,2):'—'} in</span><span class="ts">Last ${vals.length} runs: ${vals.length?f(Math.min(...vals))+' to '+f(Math.max(...vals)):'—'} in</span><span class="ts">GEFS 10–90%: ${es?f(pct(es,.1))+' to '+f(pct(es,.9)):'—'} in</span></button>`;
+  }).join('');
+}
+function table(A){
+  $('runs').innerHTML=headRow('GFS run')+'<tbody>'+D.gfs.map((R,i)=>`<tr><th>${runLabel(R.run)}<small>${fHr.format(R.run)} ET · ${Math.round((D.loaded-R.run)/36e5)} h old${R.got<300?' · still arriving':''}${R.hasP?'':' · upper-air pending'}</small></th>${COLS.map(c=>cell(c,A[i],A[i+1],i<A.length-1)).join('')}</tr>`).join('')+'</tbody>';
+}
+function cumChart(w){
+  const a=w[0],b=w[1],m=S.cum,dec=m==='qpf'?2:1,ser=D.gfs.map(R=>cumSeries(R,a,b,m)),mx=Math.max(m==='qpf'?0.1:0.5,...ser.flat().map(p=>p[1]));
+  const step=[0.05,0.1,0.2,0.5,1,2,5,10,20].find(s=>mx/s<=6)||50,ymax=Math.ceil(mx/step-1e-9)*step;
+  const Wd=900,Ht=340,l=46,r=64,tp=14,bt=34,x=t=>l+(t-a)/(b-a)*(Wd-l-r),y=v=>Ht-bt-v/ymax*(Ht-tp-bt);
+  let g='';
+  for(let v=0;v<=ymax+1e-9;v+=step)g+=`<line class="grid" x1="${l}" x2="${Wd-r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ax" x="${l-6}" y="${(y(v)+4).toFixed(1)}" text-anchor="end">${+v.toFixed(2)}</text>`;
+  let dn=0;
+  for(let t=a;t<=b;t+=H)if(lhour(t*1e3)===0){g+=`<line class="grid" x1="${x(t).toFixed(1)}" x2="${x(t).toFixed(1)}" y1="${tp}" y2="${Ht-bt}"/>`;if(S.horizon<10||dn%2===0)g+=`<text class="ax" x="${(x(t)+3).toFixed(1)}" y="${Ht-bt+16}">${fDay.format(t*1e3)}</text>`;dn++;}
+  const n=ser.length;let ln='';
+  for(let i=n-1;i>=0;i--){if(ser[i].length<2)continue;ln+=`<polyline class="${i?'old':'new'}"${i?` style="stroke-opacity:${(0.8-0.55*i/Math.max(1,n-1)).toFixed(2)}"`:''} points="${ser[i].map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}"/>`;}
+  const last=ser[0][ser[0].length-1],lab=last&&last[0]>=b-3*H?`<text class="lab" x="${(x(last[0])+6).toFixed(1)}" y="${(y(last[1])+4).toFixed(1)}">${last[1].toFixed(dec)} in</text>`:'';
+  $('cum').innerHTML=`<svg viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="Accumulation from now, one line per GFS run"><g>${g}</g>${ln}${lab}<line id="xh" class="xh" y1="${tp}" y2="${Ht-bt}" visibility="hidden"/><rect id="hit" x="${l}" y="${tp}" width="${Wd-l-r}" height="${Ht-tp-bt}" fill="transparent"/></svg><div id="tip" class="tip" hidden></div>`;
+  const hit=$('hit'),tip=$('tip'),xh=$('xh'),svg=hit.ownerSVGElement;
+  const mv=e=>{
+    const bx=svg.getBoundingClientRect(),px=(e.clientX-bx.left)/bx.width*Wd,t=Math.round((a+(px-l)/(Wd-l-r)*(b-a))/H)*H;if(t<=a||t>b)return;
+    xh.setAttribute('x1',x(t));xh.setAttribute('x2',x(t));xh.setAttribute('visibility','visible');
+    tip.hidden=false;tip.innerHTML=`<b>${fFull.format(t*1e3)} ET</b>`+D.gfs.map((R,i)=>{const p=ser[i].find(q=>q[0]===t);return p?`<div><i class="${i?'ko':'kn'}"></i><b>${p[1].toFixed(dec)}</b> ${runLabel(R.run)}</div>`:'';}).join('');
+    tip.style.left=Math.min(bx.width-175,Math.max(0,e.clientX-bx.left+12))+'px';tip.style.top='8px';
+  };
+  hit.addEventListener('pointermove',mv);hit.addEventListener('pointerdown',mv);
+  hit.addEventListener('pointerleave',()=>{tip.hidden=true;xh.setAttribute('visibility','hidden');});
+}
+function strip(vals,det,max){
+  const Wd=600,l=8,r=8,x=v=>(l+Math.min(v,max)/max*(Wd-l-r)).toFixed(1),p=q=>pct(vals,q);
+  return`<svg class="strip" viewBox="0 0 ${Wd} 46" role="img" aria-label="Ensemble member spread"><line class="rng" x1="${x(p(0))}" x2="${x(p(1))}" y1="20" y2="20"/><rect class="box" x="${x(p(.25))}" y="10" width="${Math.max(2,x(p(.75))-x(p(.25))).toFixed(1)}" height="20" rx="3"/>${vals.map(v=>`<line class="mem" x1="${x(v)}" x2="${x(v)}" y1="14" y2="26"/>`).join('')}<line class="med" x1="${x(p(.5))}" x2="${x(p(.5))}" y1="6" y2="34"/>${det!=null?`<path class="det" d="M${x(det)} 35 l6 10 h-12z"/>`:''}</svg>`;
+}
+function ens(a,b,det,wl){
+  $('ensT').textContent=wl;
+  $('ens').innerHTML=[['GEFS · 31 members',D.gefs,1],['ECMWF ensemble · 51 members',D.eens,0]].map(([name,E,showDet])=>{
+    const m=ensAgg(E,a,b);if(!m)return`<div><h3>${name}</h3><p class="na">Not available for this window.</p></div>`;
+    return`<div><h3>${name}</h3>`+[['s10','Snow 10:1',1],['qpf','QPF',2]].map(([k,l,d])=>{
+      const v=m.map(x=>x[k]),dv=showDet&&det?det[k]:null,mx=Math.max(...v,dv||0,k==='qpf'?0.1:1)*1.05,p=q=>pct(v,q).toFixed(d);
+      return`<div class="er"><div class="el">${l} <small>in, scale 0 to ${mx.toFixed(d)}</small></div>${strip(v,dv,mx)}<div class="es">low ${p(0)} · 10% ${p(.1)} · <b>median ${p(.5)}</b> · 90% ${p(.9)} · high ${p(1)}${dv!=null?` · latest GFS run ${dv.toFixed(d)}`:''}</div>${k==='s10'?`<div class="es">Chance of at least: ${[1,3,6,12].map(th=>`${th} in <b>${Math.round(v.filter(z=>z>=th).length/v.length*100)}%</b>`).join(' · ')}</div>`:''}</div>`;
+    }).join('')+'</div>';
+  }).join('');
+}
+function others(a,b){
+  $('others').innerHTML=headRow('Model · run')+'<tbody>'+[D.gfs[0],...D.others].map(R=>`<tr><th>${R.label}<small>${runLabel(R.run)} · grid elev ${(Math.round(R.elev*3.2808/10)*10).toLocaleString()} ft</small></th>${COLS.map(c=>cell(c,agg(R,a,b),null,false)).join('')}</tr>`).join('')+'</tbody>';
+}
+function timing(w){
+  const A=D.gfs.map(R=>agg(R,w[0],w[1]));
+  $('timing').innerHTML='<thead><tr><th>GFS run</th><th>Main event starts</th><th>Main event ends</th><th>Hours of snow</th><th>Peak 3-hour snow<small>10:1, in</small></th><th>Peak 3 hours end</th></tr></thead><tbody>'+D.gfs.map((R,i)=>{
+    const x=A[i],p=A[i+1];if(!x||x.start==null)return`<tr><th>${runLabel(R.run)}</th><td class="na" colspan="5">${x?'No snow in this period':'—'}</td></tr>`;
+    const sh=p&&p.start!=null?Math.round((x.start-p.start)/H):null;
+    return`<tr><th>${runLabel(R.run)}</th><td>${fFull.format(x.start*1e3)}${sh==null?'':`<span class="dl">${sh===0?'same as prior run':Math.abs(sh)+' h '+(sh>0?'later':'earlier')}</span>`}</td><td>${fFull.format(x.end*1e3)}</td><td>${x.snowHrs}</td><td><b>${x.peak.toFixed(1)}</b></td><td>${fFull.format(x.peakT*1e3)}</td></tr>`;
+  }).join('')+'</tbody>';
+}
+function render(){
+  if(!D)return;
+  const W=windows(),w=W[S.win],A=D.gfs.map(R=>agg(R,w[0],w[1]));
+  $('status').textContent=`Updated ${fFull.format(D.loaded)} ET · latest GFS run ${runLabel(D.gfs[0].run)} · selected period ${fFull.format(w[0]*1e3)} to ${fFull.format(w[1]*1e3)} ET`;
+  $('winT').textContent=w[2];$('cumT').textContent=W.tot[2];$('timT').textContent=W.tot[2];$('othT').textContent=w[2];
+  tiles(W);table(A);cumChart(W.tot);ens(w[0],w[1],A[0],w[2]);others(w[0],w[1]);timing(W.tot);
+  document.querySelectorAll('.seg [data-win]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.win===S.win));
+  document.querySelectorAll('[data-cum]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.cum===S.cum));
+}
+
+/* ---------- shell ---------- */
+$('app').innerHTML=`
+<header><h1>Jay Peak Run Tracker</h1><p class="sub">How each new GFS run changes the snow forecast for Jay Peak, Vermont.</p></header>
+<div class="ctl">
+  <div class="seg" role="group" aria-label="Period"><button data-win="12">12 h</button><button data-win="24">24 h</button><button data-win="48">48 h</button><button data-win="tot">Total</button></div>
+  <label>Total covers <select id="hz"><option value="5">5 days</option><option value="7">7 days</option><option value="10">10 days</option></select></label>
+  <label>Runs shown <select id="nr"><option>4</option><option>8</option><option>12</option></select></label>
+  <button id="rf">Refresh</button>
+</div>
+<p id="status" class="status">Loading…</p>
+<section id="tiles" class="tiles"></section>
+<section class="card"><h2>Run-to-run changes <small id="winT"></small></h2>
+  <p class="hint">Newest run on top. The small line under each number is the change from the run before it. Blue shading means snowier, colder or wetter than the prior run; red means the opposite.</p>
+  <div class="scroll"><table id="runs"></table></div></section>
+<section class="card"><h2>Accumulation by run <small id="cumT"></small></h2>
+  <div class="ctl"><div class="seg" role="group" aria-label="Measure"><button data-cum="s10">Snow 10:1</button><button data-cum="sK">Snow Kuchera</button><button data-cum="qpf">QPF</button></div></div>
+  <div id="cum" class="chart"></div>
+  <p class="hint">One line per GFS run, in inches accumulated from now. The thick line is the newest run and lines fade with age. Lines that sit close together mean the runs agree. Kuchera needs upper-air data, so the newest run can be missing from that view for a few hours.</p></section>
+<section class="card"><h2>Ensemble spread <small id="ensT"></small></h2><div id="ens" class="ensg"></div>
+  <p class="hint">Each thin tick is one ensemble member, the box is the middle half, the heavy tick is the median, and the triangle is the latest GFS run. A run-to-run change smaller than the box is mostly noise.</p></section>
+<section class="card"><h2>Other models <small id="othT"></small></h2><div class="scroll"><table id="others"></table></div>
+  <p class="hint">Latest run of each. HRRR only reaches 48 hours. ECMWF uses its latest 00Z or 12Z run.</p></section>
+<section class="card"><h2>Storm timing <small id="timT"></small></h2><div class="scroll"><table id="timing"></table></div>
+  <p class="hint">The main event is the stretch of snow around the heaviest 3 hours, with breaks under 6 hours bridged. Times are Eastern. Beyond 5 days the GFS reports in 3-hour steps, so timing is coarser.</p></section>
+<section class="card notes"><h2>How the numbers are worked out</h2><ul>
+  <li><b>Periods</b> start at the current hour and are identical for every run, so differences between rows are forecast changes, not different time spans.</li>
+  <li><b>Snow 10:1</b> is the frozen part of the precipitation times ten. <b>Kuchera</b> varies the ratio with the warmest temperature between the ground and 500 mb, so it runs higher in cold storms and lower in warm ones.</li>
+  <li><b>Snow / rain / ice</b> is the share of QPF falling as snow, rain and freezing rain. Sleet is not reported separately and is counted with snow.</li>
+  <li><b>Temperatures</b> are the period average, interpolated between the model's surface, 925 mb and 850 mb levels. Hover a value for its range.</li>
+  <li><b>Wind, humidity, freezing level and Froude</b> are averaged over the hours when precipitation falls, or over the whole period when it is dry. The upslope tag marks 850 mb wind from 270° to 340°.</li>
+  <li><b>Froude number</b> is a rough estimate from the surface, 925 mb and 850 mb data, using a 900 m ridge and flow from 295°. Under 1, low-level air is blocked and snow favors the western slopes; near or above 1, it crosses the ridge and favors the summit and east side.</li>
+  <li><b>Expect low totals.</b> The GFS grid point here sits near 1,300 ft and cannot resolve Jay's upslope snow. Read the changes between runs more than the amounts.</li>
+  <li>The newest run's upper-air data can arrive a few hours after its precipitation; until then those columns show a dash.</li></ul></section>
+<footer>Weather data from <a href="https://open-meteo.com/">Open-Meteo.com</a>: NOAA GFS, GEFS and HRRR, and ECMWF IFS. Location 44.924, −72.526.</footer>`;
+$('hz').value=S.horizon;$('nr').value=S.nRuns;
+document.addEventListener('click',e=>{
+  const w=e.target.closest('[data-win]'),c=e.target.closest('[data-cum]');
+  if(w){S.win=w.dataset.win;savePrefs();render();}
+  else if(c){S.cum=c.dataset.cum;savePrefs();render();}
+  else if(e.target.id==='rf')load();
+});
+$('hz').addEventListener('change',e=>{S.horizon=+e.target.value;savePrefs();render();});
+$('nr').addEventListener('change',e=>{S.nRuns=+e.target.value;savePrefs();load();});
+load();
+</script>
+</body>
+</html>
