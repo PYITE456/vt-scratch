@@ -49,11 +49,22 @@ a{color:inherit}
 <style>
 .head h1{font:800 clamp(28px,5vw,44px)/1.05 var(--display);margin:0 0 8px;letter-spacing:-.02em;text-wrap:balance}
 .head p{margin:0;color:var(--muted);max-width:65ch}
+.key{margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 24px;max-width:980px}
+.key div{border-left:3px solid var(--cash);padding-left:10px}
+.key dt{font-weight:600}
+.key dd{margin:2px 0 0;color:var(--muted);font-size:14px}
+.key-eg{margin:12px 0 0!important;font-size:14px}
 .head .stamp{font:500 12px var(--mono);color:var(--muted);margin-top:10px}
 </style>
 <header class="head">
   <h1>MA Scratch Ticket Analyzer 4000 (2027 Edition)</h1>
   <p>Every Massachusetts scratch ticket, ranked by what the average remaining ticket pays back per $1. Small prizes are spread evenly through a game, so the ranking moves on one thing: how many of the big prizes are still out there.</p>
+  <dl class="key">
+    <div><dt>Return per $1</dt><dd>What the average ticket still on sale pays back for each $1 spent, counting every prize left, jackpots included. 85¢ means a $10 ticket returns $8.50 on average.</dd></div>
+    <div><dt>Without top prize</dt><dd>The same figure if you never hit the game's biggest prize. Almost nobody does, so this is closer to what a typical buyer gets back.</dd></div>
+    <div><dt>When new</dt><dd>What the game paid back per $1 on the day it launched. Compare it with Return per $1 to see whether the game has become better or worse since.</dd></div>
+  </dl>
+  <p class="key-eg">Example: a game showing $1.09, 82¢ and 85¢ is better now than at launch, but only if you land the top prize. Miss it and you get 82¢ per $1.</p>
   <div class="stamp" id="stamp">Loading data…</div>
 </header>
 
