@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VT Scratch EV">
+<meta name="theme-color" content="#0e7a4b">
+<title>Vermont scratch ticket EV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: one column, summary strip, then a dense sortable ledger. Ticket-stub feel: paper, ink, latex silver, cash green. */
+:root{
+  --paper:#f4f5f1; --card:#ffffff; --ink:#16201b; --muted:#5d6a63; --line:#d9ddd6;
+  --silver:#c9cec9; --cash:#0e7a4b; --cash-soft:#dff0e6; --warn:#a85d00; --warn-soft:#fbeed6;
+  --display:"Bricolage Grotesque","Arial Narrow",sans-serif;
+  --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --paper:#101512; --card:#171e1a; --ink:#e9eee9; --muted:#96a39b; --line:#2a342e;
+  --silver:#3a443e; --cash:#4fcf8f; --cash-soft:#173326; --warn:#f0b354; --warn-soft:#3a2c10;}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --paper:#101512; --card:#171e1a; --ink:#e9eee9; --muted:#96a39b; --line:#2a342e;
+  --silver:#3a443e; --cash:#4fcf8f; --cash-soft:#173326; --warn:#f0b354; --warn-soft:#3a2c10;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:400 15px/1.5 var(--body)}
+.wrap{max-width:1180px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(48px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:22px}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--cash);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.head h1{font:800 clamp(28px,5vw,44px)/1.05 var(--display);margin:0 0 8px;letter-spacing:-.02em;text-wrap:balance}
+.head p{margin:0;color:var(--muted);max-width:65ch}
+.head .stamp{font:500 12px var(--mono);color:var(--muted);margin-top:10px}
+</style>
+<header class="head">
+  <h1>Vermont scratch ticket EV</h1>
+  <p>Every Vermont instant game, ranked by how much prize money is still out there for each dollar of unsold tickets. A return of 75¢ means the average remaining ticket pays back 75¢ per $1 spent.</p>
+  <div class="stamp" id="stamp">Loading data…</div>
+</header>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.tile .k{font:500 12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.tile .v{font:800 26px/1.15 var(--display);margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .s{color:var(--muted);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.tile.best{border-color:var(--cash)} .tile.best .v{color:var(--cash)}
+</style>
+<section class="tiles" aria-label="Summary">
+  <div class="tile best"><div class="k">Best return</div><div class="v" id="t-best">—</div><div class="s" id="t-best-s"></div></div>
+  <div class="tile"><div class="k">All shown games</div><div class="v" id="t-all">—</div><div class="s" id="t-all-s"></div></div>
+  <div class="tile"><div class="k">Biggest prize left</div><div class="v" id="t-top">—</div><div class="s" id="t-top-s"></div></div>
+</section>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.bar label{display:flex;gap:8px;align-items:center;font-size:14px}
+.bar select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.bar input[type=checkbox]{width:17px;height:17px;accent-color:var(--cash)}
+.bar .count{margin-left:auto;color:var(--muted);font:500 12px var(--mono)}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:880px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:nth-child(2),td:nth-child(2){text-align:left;white-space:normal;min-width:200px}
+thead th{position:sticky;top:0;background:var(--card);font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:0}
+thead button{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;padding:10px 12px}
+thead button:hover,thead th[aria-sort] button{color:var(--ink)}
+thead th[aria-sort=descending] button::after{content:" ▼"} thead th[aria-sort=ascending] button::after{content:" ▲"}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--paper)}
+td.rank{color:var(--muted);font-family:var(--mono);font-size:13px}
+.name a{font-weight:600;text-decoration:none} .name a:hover{text-decoration:underline}
+.name small{display:block;color:var(--muted);font:400 12px var(--mono)}
+.ret{display:inline-flex;align-items:center;gap:8px;justify-content:flex-end}
+.ret b{font:600 15px var(--body);min-width:3.2em;text-align:right}
+.meter{width:70px;height:8px;border-radius:4px;background:var(--silver);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--cash)}
+.range{color:var(--muted);font-size:13px}
+.pill{display:inline-block;font:500 11px var(--mono);padding:2px 7px;border-radius:999px;background:var(--warn-soft);color:var(--warn);margin-left:6px;vertical-align:1px}
+.pill.ok{background:var(--cash-soft);color:var(--cash)}
+.tops{color:var(--muted);font-size:13px} .tops b{color:var(--ink);font-weight:500}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+</style>
+<section>
+  <div class="bar" style="margin-bottom:10px">
+    <label for="f-price">Ticket price
+      <select id="f-price"><option value="all">All prices</option></select>
+    </label>
+    <label for="f-late"><input type="checkbox" id="f-late"> Include games 95%+ sold (unreliable)</label>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="scroll">
+    <table id="tbl">
+      <thead><tr>
+        <th>#</th>
+        <th data-k="name"><button type="button">Game</button></th>
+        <th data-k="price"><button type="button">Price</button></th>
+        <th data-k="ret"><button type="button">Return per $1</button></th>
+        <th data-k="ev"><button type="button">EV per ticket</button></th>
+        <th data-k="sold"><button type="button">% sold</button></th>
+        <th data-k="rem"><button type="button">Est. tickets left</button></th>
+        <th data-k="unclaimed"><button type="button">Prize $ left</button></th>
+        <th data-k="top"><button type="button">Top prizes left</button></th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<style>
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 28px;color:var(--muted);font-size:14px}
+.notes h2{font:600 15px var(--display);color:var(--ink);margin:0 0 4px}
+.notes p{margin:0;max-width:65ch}
+.notes code{font:500 13px var(--mono);color:var(--ink)}
+</style>
+<footer class="notes">
+  <div><h2>How the number is worked out</h2>
+    <p><code>EV = prize $ unclaimed ÷ (tickets printed × share unsold)</code>. All three inputs come from the Vermont Lottery's outstanding prizes page. Return per $1 is EV divided by the ticket price.</p></div>
+  <div><h2>Why the range matters</h2>
+    <p>The lottery rounds % sold to a whole number. The range under each return shows what it could be half a point either way. At 60% sold that barely moves it; at 99% sold it can double or halve it, so those games are hidden by default.</p></div>
+  <div><h2>What it overstates</h2>
+    <p>Unclaimed prize money includes winning tickets already bought but not yet cashed, so true returns are somewhat lower, and more so late in a game. Winnings over $600 are taxable. Every game here still pays back less than it costs on average.</p></div>
+</footer>
+
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const usd = (n, d = 0) => '$' + n.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const cents = r => Math.round(r * 100) + '¢';
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+let games = [], sort = {k: 'ret', dir: -1};
+
+function derive(g) {
+  const unsold = (100 - g.sold) / 100;
+  const frac = lo => Math.max(0.0025, unsold + lo);            // rounding band on % sold
+  const ev = f => g.unclaimed / (g.tickets * f);
+  g.rem = Math.round(g.tickets * unsold);
+  g.ev = ev(unsold); g.ret = g.ev / g.price;
+  g.retLo = ev(frac(0.005)) / g.price; g.retHi = ev(frac(-0.005)) / g.price;
+  const i = g.left.findIndex(n => n > 0);                      // biggest tier with any left
+  g.top = i < 0 ? 0 : g.tiers[i]; g.topN = i < 0 ? 0 : g.left[i];
+  g.late = g.sold >= 95;
+  return g;
+}
+
+function visible() {
+  const p = $('f-price').value, late = $('f-late').checked;
+  return games.filter(g => (p === 'all' || g.price === +p) && (late || !g.late));
+}
+
+function render() {
+  const list = visible().sort((a, b) => {
+    const x = a[sort.k], y = b[sort.k];
+    return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sort.dir || b.ret - a.ret;
+  });
+  document.querySelectorAll('thead th[data-k]').forEach(th => {
+    if (th.dataset.k === sort.k) th.setAttribute('aria-sort', sort.dir < 0 ? 'descending' : 'ascending');
+    else th.removeAttribute('aria-sort');
+  });
+  const body = $('rows'); body.replaceChildren();
+  if (!list.length) { const tr = el('tr'); const td = el('td', 'empty', 'No games match these filters.'); td.colSpan = 9; tr.append(td); body.append(tr); }
+  list.forEach((g, i) => {
+    const tr = el('tr');
+    tr.append(el('td', 'rank', i + 1));
+    const nm = el('td', 'name'); const a = el('a', null, g.name);
+    if (/^https:\/\/vtlottery\.com\//.test(g.url)) { a.href = g.url; a.rel = 'noopener'; }
+    nm.append(a); if (g.late) nm.append(el('span', 'pill', 'nearly gone'));
+    nm.append(el('small', null, 'Game ' + g.no)); tr.append(nm);
+    tr.append(el('td', null, usd(g.price)));
+    const rt = el('td'); const w = el('span', 'ret'); const m = el('span', 'meter'); const bar = el('i');
+    bar.style.width = Math.min(100, g.ret * 100) + '%'; m.append(bar);
+    w.append(m, el('b', null, cents(g.ret))); rt.append(w, el('div', 'range', cents(g.retLo) + ' to ' + cents(g.retHi))); tr.append(rt);
+    tr.append(el('td', null, usd(g.ev, 2)));
+    tr.append(el('td', null, g.sold + '%'));
+    tr.append(el('td', null, g.rem.toLocaleString('en-US')));
+    tr.append(el('td', null, usd(g.unclaimed)));
+    const tp = el('td', 'tops');
+    const live = g.tiers.map((t, j) => [t, g.left[j]]).filter(x => x[1] > 0).slice(0, 3);
+    if (!live.length) tp.textContent = 'none listed';
+    live.forEach((x, j) => { if (j) tp.append(' · '); tp.append(el('b', null, usd(x[0])), ' ×' + x[1].toLocaleString('en-US')); });
+    tr.append(tp); body.append(tr);
+  });
+  $('count').textContent = list.length + ' of ' + games.length + ' games';
+
+  const byRet = [...list].sort((a, b) => b.ret - a.ret)[0];
+  $('t-best').textContent = byRet ? cents(byRet.ret) + ' per $1' : '—';
+  $('t-best-s').textContent = byRet ? byRet.name + ' (' + usd(byRet.price) + ', ' + byRet.sold + '% sold)' : '';
+  const prize = list.reduce((s, g) => s + g.unclaimed, 0), cost = list.reduce((s, g) => s + g.price * g.tickets * (100 - g.sold) / 100, 0);
+  $('t-all').textContent = cost ? cents(prize / cost) + ' per $1' : '—';
+  $('t-all-s').textContent = cost ? usd(prize) + ' in prizes across ' + usd(Math.round(cost)) + ' of unsold tickets' : '';
+  const big = [...list].sort((a, b) => b.top - a.top || b.topN - a.topN)[0];
+  $('t-top').textContent = big && big.top ? usd(big.top) : '—';
+  $('t-top-s').textContent = big && big.top ? big.topN + ' left in ' + big.name + ' (' + usd(big.price) + ')' : '';
+}
+
+document.querySelectorAll('thead th[data-k] button').forEach(b => b.addEventListener('click', () => {
+  const k = b.parentElement.dataset.k;
+  sort = {k, dir: sort.k === k ? -sort.dir : (k === 'name' ? 1 : -1)}; render();
+}));
+$('f-price').addEventListener('change', render);
+$('f-late').addEventListener('change', render);
+
+fetch('data.json?t=' + Date.now(), {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  games = d.games.map(derive);
+  [...new Set(games.map(g => g.price))].sort((a, b) => a - b).forEach(p => { const o = el('option', null, usd(p) + ' tickets'); o.value = p; $('f-price').append(o); });
+  const when = new Date(d.pulled + 'T12:00:00').toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric'});
+  const st = $('stamp'); st.textContent = 'Data pulled ' + when + ' from ';
+  const src = el('a', null, 'vtlottery.com outstanding prizes'); src.href = d.source; src.rel = 'noopener'; st.append(src);
+  render();
+}).catch(() => { $('stamp').textContent = 'Could not load the ticket data. Reload the page to try again.'; $('rows').replaceChildren(); });
+</script>
+</body>
+</html>
