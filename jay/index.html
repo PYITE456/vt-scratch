@@ -55,6 +55,12 @@ polyline.old,polyline.new{fill:none;stroke:var(--blue);stroke-width:1.5;stroke-l
 footer{font-size:12.5px;margin-top:8px}footer a{color:inherit}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:600px){th:first-child{max-width:118px;white-space:normal}.tiles{grid-template-columns:1fr 1fr}.tv{font-size:28px}}
+.orom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.sir{width:36px;height:36px;color:var(--axis);opacity:.55}.sir.on{color:rgb(var(--dn));opacity:1}
+.orol{font-size:20px}.orom div{margin-left:8px}
+.chip{display:inline-block;min-width:22px;text-align:center;border:1px solid var(--bd);border-radius:5px;margin:2px 2px 0 0;color:var(--ink);font-variant-numeric:tabular-nums}
+#oro .es{margin:4px 0}
+#trends ul{font-size:15px}#trends{margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -66,9 +72,9 @@ const LV=[1000,925,850,700,600,500],H=3600,FRZ=new Set([56,57,66,67]);
 const V_SFC='precipitation,snowfall,rain,showers,weather_code,temperature_2m';
 const V_PRS=LV.map(l=>`temperature_${l}hPa,geopotential_height_${l}hPa`).join(',')+',relative_humidity_850hPa,relative_humidity_700hPa,wind_speed_925hPa,wind_direction_925hPa,wind_speed_850hPa,wind_direction_850hPa,freezing_level_height';
 const LOC=`latitude=${CFG.lat}&longitude=${CFG.lon}&timeformat=unixtime`;
-const S={win:'24',horizon:7,nRuns:8,cum:'s10'};
-try{Object.assign(S,JSON.parse(localStorage.getItem('jp1|prefs')||'{}'));}catch(e){}
-const savePrefs=()=>{try{localStorage.setItem('jp1|prefs',JSON.stringify(S));}catch(e){}};
+const S={win:'24',horizon:7,nRuns:12,cum:'s10'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('jp2|prefs')||'{}'));}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem('jp2|prefs',JSON.stringify(S));}catch(e){}};
 let D=null;
 const $=id=>document.getElementById(id);
 
@@ -93,7 +99,7 @@ async function getRun(model,runMs,vars,hours){
   if(Date.now()-runMs>18*H*1e3){try{localStorage.setItem(key,JSON.stringify(out));}catch(e){}}
   return out;
 }
-function prune(){try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('jp1|')&&k!=='jp1|prefs'){const ms=Date.parse(k.split('|')[2]+'Z');if(!(Date.now()-ms<5*864e5))localStorage.removeItem(k);}}}catch(e){}}
+function prune(){try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('jp1|')&&k!=='jp2|prefs'){const ms=Date.parse(k.split('|')[2]+'Z');if(!(Date.now()-ms<5*864e5))localStorage.removeItem(k);}}}catch(e){}}
 async function getEns(model){
   const j=await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?${LOC}&models=${model}&hourly=precipitation,snowfall&forecast_days=12`);
   const h=j.hourly,mem=[];
@@ -142,6 +148,26 @@ function froude(R,i){
   const ths=th(Ts,ps),th8=th(T8,850),N2=9.81/((ths+th8)/2)*(th8-ths)/(z8-R.elev),U=(u1+u2)/2;
   if(U<=0)return{U,fr:null};
   return{U,fr:N2<=1e-6?5:Math.min(5,U/(Math.sqrt(N2)*CFG.mtnH))};
+}
+const clamp=x=>Math.max(0,Math.min(1,x));
+// Orographic lift index: each hour scored 0-1 on 850 mb wind direction (best from the NW), wind speed,
+// humidity and Froude number; the alert level rates the best 6-hour stretch in the window.
+function oro(R,a,b){
+  if(!R.hasP||!R.t.length||R.t[R.t.length-1]<b)return null;const hs=[];
+  for(let i=0;i<R.t.length;i++){
+    const t=R.t[i];if(t<=a)continue;if(t>b)break;const k=R.pi.get(t);if(k==null)return null;const g=n=>(R.p[n]||[])[k];
+    const sp=g('wind_speed_850hPa'),di=g('wind_direction_850hPa'),rh=g('relative_humidity_850hPa');if(sp==null||di==null||rh==null)return null;
+    const d=Math.abs(((di-305+540)%360)-180),o=froude(R,i),ts=tAt(prof(R,i),3900/3.2808);
+    const fd=clamp((70-d)/45),fs=clamp((sp/3.6-4)/9),fm=clamp((rh-65)/27),ff=!o?0.8:o.fr==null?0.5:0.5+0.5*clamp((o.fr-0.25)/0.55);
+    hs.push({t,h:fd*fs*fm*ff,di,mph:sp*0.6214,rh,fr:o?o.fr:null,ts:ts==null?null:ts*1.8+32});
+  }
+  if(hs.length<6)return null;
+  let best=-1,bj=0;
+  for(let j=0;j+6<=hs.length;j++){let q=0;for(let m=0;m<6;m++)q+=hs[j+m].h;if(q/6>best){best=q/6;bj=j;}}
+  const w=hs.slice(bj,bj+6),avg=k=>{const v=w.map(x=>x[k]).filter(x=>x!=null);return v.length?v.reduce((p,c)=>p+c,0)/v.length:null;};
+  let u=0,v=0;w.forEach(x=>{u+=Math.sin(x.di*Math.PI/180);v+=Math.cos(x.di*Math.PI/180);});
+  return{lvl:best<0.1?0:best<0.25?1:best<0.4?2:best<0.55?3:best<0.75?4:5,score:best,from:w[0].t-H,to:w[5].t,hrs:hs.filter(x=>x.h>=0.5).length,n:hs.length,
+    dir:(Math.atan2(u,v)*180/Math.PI+360)%360,mph:avg('mph'),rh:avg('rh'),fr:avg('fr'),ts:avg('ts')};
 }
 const frTag=v=>v<0.5?'blocked':v<1?'partly blocked':v<2?'over ridge':'fast flow';
 
@@ -258,6 +284,48 @@ function spark(v){
   const mx=Math.max(...x,0.1),n=v.length,pts=v.map((y,i)=>y==null?null:[4+i*(112/(n-1)),24-y/mx*20]).filter(Boolean),l=pts[pts.length-1];
   return`<svg class="sp" viewBox="0 0 120 28" aria-hidden="true"><polyline points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/><circle cx="${l[0].toFixed(1)}" cy="${l[1].toFixed(1)}" r="3"/></svg>`;
 }
+const SIREN='<path d="M6 17v-5a6 6 0 0 1 12 0v5z"/><rect x="4" y="18" width="16" height="3" rx="1"/><path d="M12 1.5v2.5M3.8 4.8l1.8 1.8M20.2 4.8l-1.8 1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
+const ORO_L=['None','Unlikely','Possible','Likely','Very likely','Near certain'];
+function oroCard(){
+  const a=D.now,b=a+48*H,L=D.gfs.map(R=>oro(R,a,b)),bi=L.findIndex(Boolean),chip=(o,ttl)=>`<span class="chip" title="${ttl}"${o&&o.lvl?` style="background:rgba(var(--dn),${(o.lvl*0.13).toFixed(2)})"`:''}>${o?o.lvl:'–'}</span>`;
+  if(bi<0){$('oro').innerHTML='<h2>Orographic lift alert <small>next 48 hours</small></h2><p class="na">Upper-air data is not available yet.</p>';return;}
+  const o=L[bi],R=D.gfs[bi],pt=o.ts==null?'':o.ts<=32?', cold enough for snow':o.ts<=35?', near freezing so a mix is possible':', too warm for snow';
+  $('oro').innerHTML=`<h2>Orographic lift alert <small>next 48 hours · GFS ${runLabel(R.run)}${bi?' (newest run with upper-air data)':''}</small></h2>
+  <div class="orom" role="img" aria-label="Alert level ${o.lvl} of 5">${[1,2,3,4,5].map(n=>`<svg class="sir${n<=o.lvl?' on':''}" viewBox="0 0 24 24" aria-hidden="true">${SIREN}</svg>`).join('')}<div><b class="orol">Level ${o.lvl} of 5</b> · ${ORO_L[o.lvl]}</div></div>
+  ${o.lvl?`<p class="es">Best 6 hours: <b>${fFull.format(o.from*1e3)} to ${fFull.format(o.to*1e3)} ET</b> · ${o.hrs} of ${o.n} hours favorable</p>
+  <p class="es">In that stretch: 850 mb wind <b>${compass(o.dir)} ${o.mph.toFixed(0)} mph</b> · humidity <b>${o.rh.toFixed(0)}%</b> · Froude <b>${o.fr==null?'n/a':o.fr.toFixed(1)}</b> · summit <b>${o.ts==null?'n/a':o.ts.toFixed(0)+' °F'}</b>${pt}</p>`
+  :'<p class="es">No favorable stretch. Upslope lift at Jay needs moist low-level air and wind from the west to northwest at about 20 mph or more.</p>'}
+  <p class="es">Level by GFS run, newest first: ${D.gfs.map((R2,i)=>chip(L[i],runLabel(R2.run))).join('')}</p>
+  ${D.others.length?`<p class="es">Other models: ${D.others.map(R2=>R2.label+' '+chip(oro(R2,a,b),runLabel(R2.run))).join(' &nbsp; ')}</p>`:''}`;
+}
+// "Trends to call out": score candidate observations and show the three that matter most
+function trends(W){
+  const out=[],w48=W['48'],wt=W.tot,A48=D.gfs.map(R=>agg(R,w48[0],w48[1])),AT=D.gfs.map(R=>agg(R,wt[0],wt[1])),n1=v=>f(v,1),hd=S.horizon+'-day';
+  const vt=AT.filter(Boolean).map(x=>x.s10);
+  if(vt.length>=3){
+    let k=0,dir=0;for(let i=0;i+1<vt.length;i++){const d=vt[i]-vt[i+1],sg=d>=0.3?1:d<=-0.3?-1:0;if(!sg||(dir&&sg!==dir))break;dir=sg;k++;}
+    if(k>=3)out.push({p:5+Math.min(3,Math.abs(vt[0]-vt[k])/3),t:`The ${hd} snow total has ${dir>0?'risen':'fallen'} ${k} runs in a row, from ${n1(vt[k])} to ${n1(vt[0])} in.`});
+    const mn=Math.min(...vt),mx=Math.max(...vt),sp=mx-mn;
+    if(sp>=Math.max(3,0.4*mx))out.push({p:4+Math.min(3,sp/8),t:`The ${hd} snow total has ranged from ${n1(mn)} to ${n1(mx)} in over the last ${vt.length} runs, so it is not settled.`});
+    else if(mx>=3)out.push({p:2.5,t:`Runs are steady: the ${hd} snow total has stayed between ${n1(mn)} and ${n1(mx)} in over the last ${vt.length} runs.`});
+  }
+  const c=A48[0],p=A48[1];
+  if(c&&p&&Math.abs(c.s10-p.s10)>=1){const d=c.s10-p.s10;out.push({p:4+Math.min(3,Math.abs(d)/3),t:`The newest run ${d>0?'added':'cut'} ${n1(Math.abs(d))} in ${d>0?'to':'from'} the 48-hour snow total, now ${n1(c.s10)} in.`});}
+  const e=c&&ensAgg(D.gefs,w48[0],w48[1]);
+  if(e){const v=e.map(x=>x.s10),lo=pct(v,.1),hi=pct(v,.9);if(c.s10>hi+1||c.s10<lo-1)out.push({p:5.5,t:`The newest GFS run has ${n1(c.s10)} in over 48 hours, ${c.s10>hi?'above':'below'} the GEFS 10–90% range of ${n1(lo)} to ${n1(hi)} in, so treat it as an outlier.`});}
+  if(c&&c.qpf>=0.1&&c.rain/c.qpf>=0.25)out.push({p:3+2*c.rain/c.qpf,t:`${Math.round(c.rain/c.qpf*100)}% of the next 48 hours' precipitation falls as rain in the newest run${c.fl!=null?`, with the freezing level near ${(Math.round(c.fl/100)*100).toLocaleString()} ft`:''}.`});
+  const o=D.gfs.map(R=>oro(R,D.now,D.now+48*H)).find(Boolean);
+  if(o&&o.lvl>=3)out.push({p:3+o.lvl*0.5,t:`Orographic lift alert is at level ${o.lvl} of 5, strongest from ${fFull.format(o.from*1e3)} to ${fFull.format(o.to*1e3)} ET.`});
+  const ec=D.others.find(R=>R.label.startsWith('ECMWF')),ea=ec&&agg(ec,w48[0],w48[1]);
+  if(c&&ea&&Math.abs(ea.s10-c.s10)>=Math.max(2,0.3*Math.max(ea.s10,c.s10)))out.push({p:4.2,t:`ECMWF has ${n1(ea.s10)} in of snow over 48 hours against ${n1(c.s10)} in on the GFS.`});
+  const t0=AT[0],t1=AT[1];
+  if(t0&&t1&&t0.start!=null&&t1.start!=null){const sh=Math.round((t0.start-t1.start)/H);if(Math.abs(sh)>=3&&Math.abs(sh)<=24)out.push({p:3+Math.abs(sh)/12,t:`The main snow now starts ${Math.abs(sh)} hours ${sh>0?'later':'earlier'} than in the prior run, at ${fFull.format(t0.start*1e3)} ET.`});
+    else if(Math.abs(sh)>24)out.push({p:4.5,t:`The newest run moves the heaviest snow to ${fDay.format(t0.peakT*1e3)} from ${fDay.format(t1.peakT*1e3)} in the prior run.`});}
+  out.sort((x,y)=>y.p-x.p);
+  const top=out.slice(0,3);if(!top.length)top.push({t:`Nothing notable: runs are steady and no meaningful snow shows in the next ${S.horizon} days.`});
+  const ul=document.createElement('ul');top.forEach(x=>{const li=document.createElement('li');li.textContent=x.t;ul.appendChild(li);});
+  $('trends').replaceChildren(Object.assign(document.createElement('h2'),{textContent:'Trends to call out'}),ul);
+}
 function tiles(W){
   $('tiles').innerHTML=Object.keys(W).map(k=>{
     const[a,b,l]=W[k],A=D.gfs.map(R=>agg(R,a,b)),c=A[0],p=A[1],vals=A.filter(Boolean).map(x=>x.s10),e=ensAgg(D.gefs,a,b),es=e&&e.map(x=>x.s10);
@@ -319,7 +387,7 @@ function render(){
   const W=windows(),w=W[S.win],A=D.gfs.map(R=>agg(R,w[0],w[1]));
   $('status').textContent=`Updated ${fFull.format(D.loaded)} ET · latest GFS run ${runLabel(D.gfs[0].run)} · selected period ${fFull.format(w[0]*1e3)} to ${fFull.format(w[1]*1e3)} ET`;
   $('winT').textContent=w[2];$('cumT').textContent=W.tot[2];$('timT').textContent=W.tot[2];$('othT').textContent=w[2];
-  tiles(W);table(A);cumChart(W.tot);ens(w[0],w[1],A[0],w[2]);others(w[0],w[1]);timing(W.tot);
+  trends(W);tiles(W);oroCard();table(A);cumChart(W.tot);ens(w[0],w[1],A[0],w[2]);others(w[0],w[1]);timing(W.tot);
   document.querySelectorAll('.seg [data-win]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.win===S.win));
   document.querySelectorAll('[data-cum]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.cum===S.cum));
 }
@@ -334,7 +402,9 @@ $('app').innerHTML=`
   <button id="rf">Refresh</button>
 </div>
 <p id="status" class="status">Loading…</p>
+<section id="trends" class="card notes"></section>
 <section id="tiles" class="tiles"></section>
+<section id="oro" class="card"></section>
 <section class="card"><h2>Run-to-run changes <small id="winT"></small></h2>
   <p class="hint">Newest run on top. The small line under each number is the change from the run before it. Blue shading means snowier, colder or wetter than the prior run; red means the opposite.</p>
   <div class="scroll"><table id="runs"></table></div></section>
@@ -355,6 +425,7 @@ $('app').innerHTML=`
   <li><b>Temperatures</b> are the period average, interpolated between the model's surface, 925 mb and 850 mb levels. Hover a value for its range.</li>
   <li><b>Wind, humidity, freezing level and Froude</b> are averaged over the hours when precipitation falls, or over the whole period when it is dry. The upslope tag marks 850 mb wind from 270° to 340°.</li>
   <li><b>Froude number</b> is a rough estimate from the surface, 925 mb and 850 mb data, using a 900 m ridge and flow from 295°. Under 1, low-level air is blocked and snow favors the western slopes; near or above 1, it crosses the ridge and favors the summit and east side. It reads “not westerly” when the low-level wind has no west-to-east component.</li>
+  <li><b>Orographic lift alert</b> scores each of the next 48 hours on four 850 mb ingredients: wind direction (best from the northwest), wind speed, humidity and the Froude number. The level rates the best 6-hour stretch from 0 to 5. It is a rule-of-thumb index, not a calibrated probability, and it measures lift, not snowfall.</li>
   <li><b>Expect low totals.</b> The GFS grid point here sits near 1,300 ft and cannot resolve Jay's upslope snow. Read the changes between runs more than the amounts.</li>
   <li>The newest run's upper-air data can arrive a few hours after its precipitation; until then those columns show a dash.</li></ul></section>
 <footer>Weather data from <a href="https://open-meteo.com/">Open-Meteo.com</a>: NOAA GFS, GEFS and HRRR, and ECMWF IFS. Location 44.924, −72.526.</footer>`;
