@@ -58,20 +58,6 @@ a{color:inherit}
 </header>
 
 <style>
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
-.tile .k{font:500 12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-.tile .v{font:800 26px/1.15 var(--display);margin-top:4px;font-variant-numeric:tabular-nums}
-.tile .s{color:var(--muted);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
-.tile.best{border-color:var(--cash)} .tile.best .v{color:var(--cash)}
-</style>
-<section class="tiles" aria-label="Summary">
-  <div class="tile best"><div class="k">Best return</div><div class="v" id="t-best">—</div><div class="s" id="t-best-s"></div></div>
-  <div class="tile"><div class="k">All shown games</div><div class="v" id="t-all">—</div><div class="s" id="t-all-s"></div></div>
-  <div class="tile"><div class="k">Biggest prize left</div><div class="v" id="t-top">—</div><div class="s" id="t-top-s"></div></div>
-</section>
-
-<style>
 .bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
 .bar label{display:flex;gap:8px;align-items:center;font-size:14px}
 .bar select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
@@ -200,16 +186,6 @@ function render() {
     tr.append(tp); body.append(tr);
   });
   $('count').textContent = list.length + ' of ' + games.length + ' games';
-
-  const byRet = [...list].sort((a, b) => b.ret - a.ret)[0];
-  $('t-best').textContent = byRet ? cents(byRet.ret) + ' per $1' : '—';
-  $('t-best-s').textContent = byRet ? byRet.name + ' (' + usd(byRet.price) + ', ' + byRet.sold + '% sold)' : '';
-  const prize = list.reduce((s, g) => s + g.unclaimed, 0), cost = list.reduce((s, g) => s + g.price * g.tickets * (100 - g.sold) / 100, 0);
-  $('t-all').textContent = cost ? cents(prize / cost) + ' per $1' : '—';
-  $('t-all-s').textContent = cost ? usd(prize) + ' in prizes across ' + usd(Math.round(cost)) + ' of unsold tickets' : '';
-  const big = [...list].sort((a, b) => b.top - a.top || b.topN - a.topN)[0];
-  $('t-top').textContent = big && big.top ? usd(big.top) : '—';
-  $('t-top-s').textContent = big && big.top ? big.topN + ' left in ' + big.name + ' (' + usd(big.price) + ')' : '';
 }
 
 document.querySelectorAll('thead th[data-k] button').forEach(b => b.addEventListener('click', () => {
