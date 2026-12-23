@@ -40,6 +40,13 @@ a{color:inherit}
 <div class="wrap">
 
 <style>
+.states{display:flex;gap:8px;flex-wrap:wrap}
+.states a{font:500 13px var(--mono);text-decoration:none;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
+.states a[aria-current]{background:var(--cash);border-color:var(--cash);color:var(--card)}
+</style>
+<nav class="states" aria-label="State"><a href="./" aria-current="page">Vermont</a><a href="ma.html">Massachusetts</a></nav>
+
+<style>
 .head h1{font:800 clamp(28px,5vw,44px)/1.05 var(--display);margin:0 0 8px;letter-spacing:-.02em;text-wrap:balance}
 .head p{margin:0;color:var(--muted);max-width:65ch}
 .head .stamp{font:500 12px var(--mono);color:var(--muted);margin-top:10px}
