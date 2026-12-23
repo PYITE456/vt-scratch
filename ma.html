@@ -62,10 +62,9 @@ a{color:inherit}
   <dl class="key">
     <div><dt>Return per $1</dt><dd>What the average ticket still on sale pays back for each $1 spent, counting every prize left, jackpots included. 85¢ means a $10 ticket returns $8.50 on average.</dd></div>
     <div><dt>Without top prize</dt><dd>The same figure if you never hit the game's biggest prize. Almost nobody does, so this is closer to what a typical buyer gets back.</dd></div>
-    <div><dt>When new</dt><dd>What the game paid back per $1 on the day it launched, at cash values. Compare it with Return per $1 to see whether the game has become better or worse since.</dd></div>
   </dl>
   <p class="key-eg"><strong>All figures use cash values.</strong> Prizes paid over time, such as $1,000,000 at $50K a year for 20 years, are counted at the 65% lump sum the lottery pays if you take cash ($650,000), before taxes.</p>
-  <p class="key-eg">Example: a game showing $1.09, 82¢ and 85¢ is better now than at launch, but only if you land the top prize. Miss it and you get 82¢ per $1.</p>
+  <p class="key-eg">Example: a game showing $1.09 and 82¢ pays back more than it costs on average, but only because of its top prize. Miss it and you get 82¢ per $1.</p>
   <div class="stamp" id="stamp">Loading data…</div>
 </header>
 
@@ -130,12 +129,11 @@ td.rank{color:var(--muted);font-family:var(--mono);font-size:13px}
         <th data-k="price"><button type="button">Price</button></th>
         <th data-k="ret"><button type="button">Return per $1</button></th>
         <th data-k="noTop"><button type="button">Without top prize</button></th>
-        <th data-k="base"><button type="button">When new</button></th>
         <th data-k="sold"><button type="button">Est. % sold</button></th>
         <th data-k="rem"><button type="button">Est. tickets left</button></th>
         <th data-k="top"><button type="button">Big prizes left</button></th>
       </tr></thead>
-      <tbody id="rows"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
+      <tbody id="rows"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
     </table>
   </div>
 </section>
@@ -152,7 +150,7 @@ td.rank{color:var(--muted);font-family:var(--mono);font-size:13px}
   <div><h2>Where the estimates come from</h2>
     <p>Massachusetts does not publish tickets sold. Tickets printed is worked out from the overall odds, and % sold from the share of common prizes already claimed. That runs a little behind real sales, so late in a game the tickets left are overstated and returns understated. Games 95%+ sold are hidden by default.</p></div>
   <div><h2>What it overstates</h2>
-    <p>Prizes paid over time are counted at 65% of face value, the lottery's cash option on 20-year prizes; for the few 10-year and for-life prizes that rate is an approximation. Because of this, When new runs a little below the payout the lottery publishes. A big prize listed as remaining may sit on a ticket already sold but not yet claimed. Winnings over $600 are taxable. A return above $1 usually rests on one or two jackpots, so most buyers still lose.</p></div>
+    <p>Prizes paid over time are counted at 65% of face value, the lottery's cash option on 20-year prizes; for the few 10-year and for-life prizes that rate is an approximation. A big prize listed as remaining may sit on a ticket already sold but not yet claimed. Winnings over $600 are taxable. A return above $1 usually rests on one or two jackpots, so most buyers still lose.</p></div>
 </footer>
 
 </div>
@@ -200,7 +198,7 @@ function render() {
     else th.removeAttribute('aria-sort');
   });
   const body = $('rows'); body.replaceChildren();
-  if (!list.length) { const tr = el('tr'); const td = el('td', 'empty', 'No games match these filters.'); td.colSpan = 9; tr.append(td); body.append(tr); }
+  if (!list.length) { const tr = el('tr'); const td = el('td', 'empty', 'No games match these filters.'); td.colSpan = 8; tr.append(td); body.append(tr); }
   list.forEach((g, i) => {
     const tr = el('tr');
     tr.append(el('td', 'rank', i + 1));
@@ -214,7 +212,6 @@ function render() {
     bar.style.width = Math.min(100, g.ret * 100) + '%'; m.append(bar);
     w.append(m, el('b', null, cents(g.ret))); rt.append(w); tr.append(rt);
     tr.append(el('td', null, cents(g.noTop)));
-    tr.append(el('td', null, cents(g.base)));
     tr.append(el('td', null, (g.sold * 100).toFixed(0) + '%'));
     tr.append(el('td', null, g.rem.toLocaleString('en-US')));
     const tp = el('td', 'tops');
